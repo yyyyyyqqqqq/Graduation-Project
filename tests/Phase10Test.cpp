@@ -2,6 +2,7 @@
 #include "RiskEvidenceController.h"
 #include "VulnerabilityController.h"
 #include "VulnerabilityPage.h"
+#include <QLabel>
 #include "CveIdentity.h"
 #include "AppDatabase.h"
 #include "AppLogger.h"
@@ -484,6 +485,20 @@ void Phase10Test::ui()
     for (const auto& word : QStringList{"Known Exploited", "Driver: CISA KEV", "Catalog Version: synthetic-catalog", "Date Released:"}) QVERIFY(text->toPlainText().contains(word));
     QVERIFY(c.seed(now().addDays(-2), now().addDays(-2), true)); LOAD_PROFILE();
     QVERIFY(text->toPlainText().contains("Historical / Stale Evidence Available")); QVERIFY(text->toPlainText().contains("Insufficient Current Exploit Evidence"));
+    const auto expires = now().addMSecs(-Day + 2200);
+    QVERIFY(c.seed(expires,expires)); LOAD_PROFILE();
+    auto* plot = page.findChild<QWidget*>("riskPercentilePlot");
+    auto* driver = page.findChild<QLabel*>("summaryDriver");
+    QVERIFY(!plot->isHidden()); QVERIFY(driver->text().contains(A));
+    risk.load(EvidenceLoadMode::Refresh);
+    QTRY_COMPARE(risk.state(), EvidenceOperationState::AwaitingConsent);
+    risk.consent(false); QTRY_VERIFY(!risk.busy());
+    const auto state = page.findChild<QLabel*>("riskStatus")->text();
+    QVERIFY(state.contains(QStringLiteral("已取消"))); QVERIFY(state.contains(QStringLiteral("保留上次快照")));
+    QTRY_VERIFY_WITH_TIMEOUT(plot->isHidden(),5000);
+    QVERIFY(!driver->text().contains(A));
+    QVERIFY(text->toPlainText().contains("Insufficient Current Exploit Evidence"));
+    QVERIFY(page.findChild<QTextBrowser*>("riskHumanPresentation")->toPlainText().contains(QStringLiteral("当前利用证据不足")));
     // Defensive time warning cannot arrive through the Phase09 cache parser (it rejects future
     // fetchedAt). Exercise the exact same assessment renderer used by this widget with pure input.
     auto future = profile(); text->setPlainText(priorityExplanation(evaluate(future, fixedTime().addSecs(-1))));

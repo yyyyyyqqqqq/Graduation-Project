@@ -33,6 +33,11 @@ QByteArray bytes(QJsonObject o)
 {
     return QJsonDocument(o).toJson(QJsonDocument::Indented);
 }
+struct PreparedPool
+{
+    QByteArray data;
+    QString hash;
+};
 struct Files
 {
     QJsonObject dataset, pool, index;
@@ -44,15 +49,25 @@ struct Files
         pool = QJsonDocument::fromJson(readFile(d.filePath("candidate-pool-manifest-v1.json"))).object();
         index = QJsonDocument::fromJson(readFile(d.filePath("candidate-selection-index-v1.json"))).object();
     }
+    PreparedPool preparePool() const
+    {
+        const auto poolBytes = bytes(pool);
+        return {poolBytes, sha256(poolBytes)};
+    }
     std::optional<Dataset> load(QString &error)
     {
-        const auto p = bytes(pool);
-        index["candidatePoolSHA256"] = sha256(p);
+        return load(error, preparePool());
+    }
+    std::optional<Dataset> load(QString &error, const PreparedPool &prepared)
+    {
+        index["candidatePoolSHA256"] = prepared.hash;
         const auto i = bytes(index);
-        dataset["candidatePoolSHA256"] = sha256(p);
-        dataset["selectionIndexSHA256"] = sha256(i);
+        const auto indexHash = sha256(i);
+        dataset["candidatePoolSHA256"] = prepared.hash;
+        dataset["selectionIndexSHA256"] = indexHash;
         const auto d = bytes(dataset);
-        return loadDataset(d, sha256(d).toLatin1(), p, sha256(p).toLatin1(), i, sha256(i).toLatin1(), error);
+        return loadDataset(d, sha256(d).toLatin1(), prepared.data, prepared.hash.toLatin1(), i,
+                           indexHash.toLatin1(), error);
     }
     std::optional<Dataset> runtime(QString &error) const
     {
@@ -364,11 +379,12 @@ void Phase11Test::failureAuditConsistency()
 {
     Files base;
     base.addFailedCandidate();
+    const auto pool = base.preparePool();
     QString error;
-    QVERIFY2(base.load(error).has_value(), qPrintable(error));
+    QVERIFY2(base.load(error, pool).has_value(), qPrintable(error));
     auto mismatch = base;
     mismatch.index["captureFailures"] = QJsonArray{};
-    QVERIFY(!mismatch.load(error));
+    QVERIFY(!mismatch.load(error, pool));
     QCOMPARE(error, QString("Capture failure audit mismatch"));
     for (int mode = 0; mode < 6; ++mode)
     {
@@ -395,7 +411,7 @@ void Phase11Test::failureAuditConsistency()
         capture["failures"] = failures;
         f.dataset["capture"] = capture;
         f.index["captureFailures"] = failures;
-        QVERIFY2(!f.load(error), qPrintable(QString::number(mode)));
+        QVERIFY2(!f.load(error, pool), qPrintable(QString::number(mode)));
         QVERIFY(!error.isEmpty());
     }
 }
@@ -403,8 +419,9 @@ void Phase11Test::failedCandidateMetadata()
 {
     Files base;
     const auto hash = base.addFailedCandidate();
+    const auto pool = base.preparePool();
     QString error;
-    QVERIFY2(base.load(error).has_value(), qPrintable(error));
+    QVERIFY2(base.load(error, pool).has_value(), qPrintable(error));
     const QList<QPair<QString, QJsonValue>> mutations{{"finalCaptureStatus", "Success"},
         {"finalPrimaryStratum", "S2"}, {"selected", true}, {"selectionReason", "QuotaExceeded"},
         {"eligible", true}, {"finalPrimaryStratum", QJsonValue()}};
@@ -421,7 +438,7 @@ void Phase11Test::failedCandidateMetadata()
             rows[i] = row;
         }
         f.index["candidates"] = rows;
-        QVERIFY2(!f.load(error), qPrintable(mutation.first));
+        QVERIFY2(!f.load(error, pool), qPrintable(mutation.first));
         QVERIFY(error.contains("metadata") || error.contains("eligibility"));
     }
 }

@@ -1,5 +1,6 @@
 #include "PresentationText.h"
 #include "RiskPresentationView.h"
+#include "RiskSummaryView.h"
 #include "OverviewPage.h"
 #include "ProjectPage.h"
 #include "ProjectRepository.h"
@@ -147,7 +148,7 @@ private slots:
     void validationVocabulary(); void uiLifetime(); void markupSafety(); void structuralContract(); void vulnerabilityPresentation();
     void workspaceRoutes(); void workspaceContext(); void workspaceRisk();
     void workspaceLayout(); void workspaceEmpty();
-    void sidebarInput(); void riskReadingPosition(); void matchingPanes();
+    void sidebarInput(); void riskReadingPosition(); void matchingPanes(); void riskSummaryDrivers();
     void componentStates(); void componentLayout();
 };
 
@@ -625,6 +626,61 @@ void Phase12Test::structuralContract()
     QVERIFY(cmake.contains("target_link_libraries(SupplyChainRiskAssessment PRIVATE ValidationWidgets PresentationWidgets)"));
     QVERIFY(cmake.contains("-Werror=switch-enum"));
 }
+void Phase12Test::riskSummaryDrivers()
+{
+    RiskSummaryView summary;
+    auto* metrics = summary.findChild<QLabel*>("summaryMetrics");
+    auto* plot = summary.findChild<QWidget*>("riskPercentilePlot");
+    auto* driver = summary.findChild<QLabel*>("summaryDriver");
+    auto* support = summary.findChild<QLabel*>("summarySupport");
+    auto* notes = summary.findChild<QLabel*>("summaryEvidenceNotes");
+    auto p = profile();
+    auto second = p.epss.first();
+    second.cve = B;
+    second.probability = .123456789012345;
+    second.percentile = .95;
+    p.epss.append(second);
+    // B has no KEV counterpart. Both numbers and the experimental threshold come from the assessment.
+    const auto assessment = *RiskPriorityEvaluator::evaluate(p, time(), ExperimentalPriorityOptions{.95});
+    summary.showResult(p, assessment);
+    QCOMPARE(assessment.driverCve, B);
+    QVERIFY(driver->text().contains(B));
+    QVERIFY(metrics->text().contains(QStringLiteral("利用概率（Score / Probability）")));
+    QVERIFY(metrics->text().contains(QStringLiteral("百分位（Percentile）")));
+    QVERIFY(metrics->text().contains("0.123456789012345"));
+    QVERIFY(!metrics->text().contains("0.035"));
+    QVERIFY(plot->accessibleDescription().contains(QStringLiteral("0.95，虚线阈值 0.95")));
+    QVERIFY(!plot->isHidden()); QCOMPARE(support->text(), QStringLiteral("部分"));
+    p.epss.removeLast();
+    p.epss.first().percentile = .89;
+    summary.showResult(p, RiskPriorityEvaluator::evaluate(p,time()));
+    QVERIFY(summary.findChild<QLabel*>("summaryBasis")->text().contains(QStringLiteral("低于")));
+    p.epss.first().status = EpssStatus::NotScored;
+    p.epss.first().probability.reset();
+    p.epss.first().percentile.reset();
+    p.kev.first().status = KevStatus::Listed;
+    auto a = RiskPriorityEvaluator::evaluate(p,time());
+    summary.showResult(p,a);
+    QVERIFY(driver->text().contains("KEV")); QCOMPARE(support->text(), QStringLiteral("完整"));
+    QVERIFY(plot->isHidden()); QVERIFY(metrics->text().isEmpty()); QVERIFY(notes->text().contains("NotScored"));
+    a = RiskPriorityEvaluator::evaluate(p,time().addDays(1));
+    summary.showResult(p,a);
+    QCOMPARE(a.driverKind, PriorityDriverKind::None); QCOMPARE(support->text(), QStringLiteral("不足"));
+    QVERIFY(plot->isHidden()); QVERIFY(notes->text().contains("Stale"));
+    QVERIFY(RiskSummaryView::matches(p.key,p,a));
+    auto other = p.key; ++other.applicabilityGeneration;
+    QVERIFY(!RiskSummaryView::matches(other,p,a));
+    a.key.osvId += "other"; QVERIFY(!RiskSummaryView::matches(p.key,p,a));
+    a.key = p.key; a.profileGeneratedAt = p.generatedAt.addMSecs(1);
+    QVERIFY(!RiskSummaryView::matches(p.key,p,a));
+    p.epss.first().cve.clear(); p.epss.first().status = EpssStatus::NotQueryable;
+    p.kev.first().cve.clear(); p.kev.first().status = KevStatus::NotQueryable;
+    summary.showResult(p,RiskPriorityEvaluator::evaluate(p,time()));
+    QVERIFY(notes->text().contains("NotQueryable")); QVERIFY(metrics->text().isEmpty());
+    summary.clearResult(QStringLiteral("尚未加载"));
+    QVERIFY(driver->text().isEmpty()); QVERIFY(notes->text().isEmpty()); QVERIFY(plot->isHidden());
+}
+
 void Phase12Test::vulnerabilityPresentation()
 {
     Context c; QVERIFY(c.open()); SbomDocument d;
@@ -646,19 +702,20 @@ void Phase12Test::vulnerabilityPresentation()
     auto* priority = page.findChild<QTextBrowser*>("riskPriorityAssessment"); QVERIFY(priority);
     auto* snapshot = page.findChild<QTextBrowser*>("riskEvidence"); QVERIFY(snapshot);
     auto* riskViews = page.findChild<QTabWidget*>("riskViews"); QVERIFY(riskViews);
-    QCOMPARE(riskViews->count(), 3);
-    QCOMPARE(riskViews->widget(0), static_cast<QWidget*>(view));
-    QCOMPARE(riskViews->widget(1), static_cast<QWidget*>(priority));
-    QCOMPARE(riskViews->widget(2), static_cast<QWidget*>(snapshot));
-    QCOMPARE(riskViews->tabText(0), QStringLiteral("结果解释"));
-    QCOMPARE(riskViews->tabText(1), QStringLiteral("技术详情 / Priority"));
-    QCOMPARE(riskViews->tabText(2), QStringLiteral("技术详情 / Provider Snapshot"));
-    QCOMPARE(riskViews->currentWidget(), static_cast<QWidget*>(view));
+    QCOMPARE(riskViews->count(), 4);
+    QCOMPARE(riskViews->widget(1), static_cast<QWidget*>(view));
+    QCOMPARE(riskViews->widget(2), static_cast<QWidget*>(priority));
+    QCOMPARE(riskViews->widget(3), static_cast<QWidget*>(snapshot));
+    QCOMPARE(riskViews->tabText(1), QStringLiteral("结果解释"));
+    QCOMPARE(riskViews->tabText(2), QStringLiteral("技术详情 / Priority"));
+    QCOMPARE(riskViews->tabText(3), QStringLiteral("技术详情 / Provider Snapshot"));
+    QCOMPARE(riskViews->currentWidget()->objectName(), QString("riskSummary"));
+    QCOMPARE(riskViews->tabText(0), QStringLiteral("风险摘要"));
     QVERIFY(view->toPlainText().contains(QStringLiteral("CISA KEV 使用公开完整目录")));
     QVERIFY(view->toPlainText().contains(QStringLiteral("不会将每个 CVE 逐条发送给 CISA 查询")));
     QVERIFY(view->toPlainText().contains("Below ≠ Safe / Low Risk / Not Exploitable"));
-    QVERIFY(!riskViews->widget(0)->findChild<QTextBrowser*>("riskPriorityAssessment"));
-    QVERIFY(!riskViews->widget(0)->isAncestorOf(priority));
+    QVERIFY(!riskViews->widget(1)->findChild<QTextBrowser*>("riskPriorityAssessment"));
+    QVERIFY(!riskViews->widget(1)->isAncestorOf(priority));
     QCOMPARE(priority->toPlainText(), priorityExplanation(*risk.assessment()));
     QString snapshotText;
     for (const auto& row : risk.profile()->epss)
@@ -818,6 +875,7 @@ void Phase12Test::workspaceRisk()
     QTRY_VERIFY(!risk.busy()); QCOMPARE(net.requests,3); QVERIFY(risk.profile()); QVERIFY(risk.assessment());
     const auto profileText=RiskEvidence::profileText(*risk.profile()); const auto assessment=risk.assessmentText();
     const auto generation=owner->generation(), riskGeneration=risk.generation();
+    QVERIFY(page->findChild<QLabel*>("summaryDriver")->text().contains(A));
     const auto captured=page->captureFindingReport(0); QVERIFY(captured.context);
     for(const auto& route:QStringList{"risk","vulnerabilities","dependencies","overview","risk","projects","risk"}) {
         window.selectRoute(route); QCoreApplication::processEvents();
@@ -832,7 +890,7 @@ void Phase12Test::workspaceRisk()
     auto* load=page->findChild<QPushButton*>("riskLoad");
     QVERIFY(load->isVisible()); QVERIFY(window.rect().contains(load->mapTo(&window,load->rect().center())));
     QVERIFY(window.grab().save(QCoreApplication::applicationDirPath()+"/ui02a-risk-small.png"));
-    select(*page,c.b.id); QVERIFY(!risk.hasRequest()); QVERIFY(!risk.profile()); QVERIFY(!risk.assessment());
+    select(*page,c.b.id); QVERIFY(page->findChild<QLabel*>("summaryDriver")->text().isEmpty()); QVERIFY(!risk.hasRequest()); QVERIFY(!risk.profile()); QVERIFY(!risk.assessment());
     QVERIFY(!page->captureFindingReport(0).context); QVERIFY(!page->findChild<QPushButton*>("exportFindingReport")->isEnabled());
     QCOMPARE(net.requests,3); QVERIFY(QThreadPool::globalInstance()->waitForDone(10000));
 }
@@ -1078,6 +1136,8 @@ void Phase12Test::riskReadingPosition()
     QTest::mouseClick(entry,Qt::LeftButton);
     auto* reader = page->findChild<QTextBrowser*>("riskHumanPresentation");
     QTRY_VERIFY(page->findChild<VulnerabilityController*>()->loaded());
+    auto* views = page->findChild<QTabWidget*>("riskViews");
+    views->setCurrentWidget(reader);
     // Long text exercises the reader viewport independently of network and business eligibility.
     reader->setPlainText(QStringLiteral("Evidence line\n").repeated(160));
     auto* bar = reader->verticalScrollBar();

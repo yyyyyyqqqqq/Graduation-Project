@@ -215,6 +215,7 @@ void RiskEvidenceController::clearPublished()
     m_assessment.reset();
     m_display.clear();
     m_assessmentText.clear();
+    emit publishedAssessmentChanged();
 }
 
 void RiskEvidenceController::evaluatePublished()
@@ -226,6 +227,7 @@ void RiskEvidenceController::evaluatePublished()
     m_assessment = std::move(assessment);
     m_assessmentText = std::move(text);
     scheduleAssessmentExpiry();
+    emit publishedAssessmentChanged();
 }
 
 void RiskEvidenceController::scheduleAssessmentExpiry()

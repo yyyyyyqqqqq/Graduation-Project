@@ -253,6 +253,10 @@ ProjectPage::ProjectPage(ProjectRepository& repository, ComponentRepository& com
     connect(m_vulnerabilities, &VulnerabilityPage::reportExportRequested, this, &ProjectPage::exportFindingReport, Qt::DirectConnection);
     connect(m_vulnerabilities, &VulnerabilityPage::reportSelectionChanged, this, &ProjectPage::updateReportAvailability);
     connect(vulnerabilityController, &VulnerabilityController::changed, this, &ProjectPage::updateReportAvailability);
+    connect(&vulnerabilityController->riskEvidence(), &RiskEvidenceController::publishedAssessmentChanged, this, [this] {
+        m_reportFeedbackCurrent = false;
+        m_vulnerabilities->setReportMessage({});
+    });
     connect(&vulnerabilityController->riskEvidence(), &RiskEvidenceController::changed, this, &ProjectPage::updateReportAvailability);
 
     connect(create, &QPushButton::clicked, this, &ProjectPage::showCreateDialog);
@@ -391,6 +395,7 @@ void ProjectPage::exportFindingReport(qsizetype candidateIndex)
     if (m_reportExporting) return;
     const auto captured = captureFindingReport(candidateIndex);
     if (!captured.context) { m_vulnerabilities->setReportMessage(FindingReport::userMessage(captured.error)); return; }
+    m_reportFeedbackCurrent = true;
     m_reportExporting = true;
     updateReportAvailability();
     m_vulnerabilities->setReportMessage({});
@@ -412,13 +417,15 @@ void ProjectPage::exportFindingReport(qsizetype candidateIndex)
     connect(dialog, &QDialog::accepted, this, [this, dialog, context = *captured.context] {
         const auto paths = dialog->selectedFiles();
         if (paths.isEmpty()) { m_reportExporting = false; updateReportAvailability(); return; }
-        m_vulnerabilities->setReportMessage(QStringLiteral("正在生成并保存已捕获的报告快照…"));
+        if (m_reportFeedbackCurrent)
+            m_vulnerabilities->setReportMessage(QStringLiteral("正在生成并保存已捕获的报告快照…"));
         auto* watcher = new QFutureWatcher<ReportWriteResult>(this);
         connect(watcher, &QFutureWatcher<ReportWriteResult>::finished, this, [this, watcher] {
             const auto result = watcher->result();
             watcher->deleteLater();
             m_reportExporting = false;
-            m_vulnerabilities->setReportMessage(FindingReport::userMessage(result.error));
+            if (m_reportFeedbackCurrent)
+                m_vulnerabilities->setReportMessage(FindingReport::userMessage(result.error));
             m_logger.write(result.error == ReportError::None ? AppLogger::Level::Info : AppLogger::Level::Warning,
                 result.error == ReportError::None ? QStringLiteral("Report export succeeded")
                     : QStringLiteral("Report export failed: %1").arg(FindingReport::errorCode(result.error)));

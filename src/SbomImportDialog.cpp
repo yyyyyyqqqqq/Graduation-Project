@@ -8,9 +8,12 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
+#include <QSpinBox>
 #include <QTableView>
 #include <QTabWidget>
 #include <QTextBrowser>
@@ -19,6 +22,20 @@
 
 namespace
 {
+class PreviewPageSpinBox final : public QSpinBox
+{
+public:
+    using QSpinBox::QSpinBox;
+protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        QSpinBox::keyPressEvent(event);
+        // The spin box has committed its edit. Keep Return away from the dialog's default button.
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+            event->accept();
+    }
+};
+
 QString previewText(const QString& text)
 {
     // A single hostile metadata/cell string must not force the GUI to lay out megabytes.
@@ -28,20 +45,31 @@ QString previewText(const QString& text)
 }
 }
 
-// The table model owns the entire successful document. No per-cell copies or
-// parallel component cache; QTableView requests only visible cells.
+// Keep Apply bound to the full document. Bound the number of cells that a
+// native accessibility client can synchronously enumerate from a single page.
 class SbomPreviewModel final : public QAbstractTableModel
 {
 public:
     explicit SbomPreviewModel(QObject* parent) : QAbstractTableModel(parent) {}
     int rowCount(const QModelIndex& parent = {}) const override
-    { return parent.isValid() ? 0 : static_cast<int>(m_document.components.size()); }
+    { return parent.isValid() ? 0 : qMin(PageSize, totalRows() - firstRow()); }
+    int totalRows() const { return static_cast<int>(m_document.components.size()); }
+    int pageCount() const { return totalRows() ? (totalRows() - 1) / PageSize + 1 : 1; }
+    int page() const { return m_page; }
+    int firstRow() const { return (m_page - 1) * PageSize; }
+    void setPage(int page)
+    {
+        if (page == m_page || page < 1 || page > pageCount()) return;
+        beginResetModel();
+        m_page = page;
+        endResetModel();
+    }
     int columnCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : 5; }
     QVariant data(const QModelIndex& index, int role) const override
     {
         if (!index.isValid() || index.row() < 0 || index.row() >= rowCount()
             || role != Qt::DisplayRole) return {};
-        const auto& component = m_document.components.at(index.row());
+        const auto& component = m_document.components.at(firstRow() + index.row());
         switch (index.column()) {
         case 0: return previewText(component.name);
         case 1: return previewText(component.version);
@@ -53,6 +81,8 @@ public:
     }
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override
     {
+        if (orientation == Qt::Vertical && role == Qt::DisplayRole)
+            return firstRow() + section + 1;
         if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
             return QAbstractTableModel::headerData(section, orientation, role);
         const QStringList headings{QStringLiteral("名称 / Name"), QStringLiteral("版本 / Version"),
@@ -62,11 +92,14 @@ public:
     void replace(SbomDocument document)
     {
         beginResetModel();
+        m_page = 1;
         m_document = std::move(document);
         endResetModel();
     }
     const SbomDocument& document() const { return m_document; }
 private:
+    static constexpr int PageSize = 10000;
+    int m_page = 1;
     SbomDocument m_document;
 };
 
@@ -208,6 +241,41 @@ SbomImportDialog::SbomImportDialog(const QString& projectId, const QString& proj
     for (int column = 0; column < previewWidths.size(); ++column)
         table->setColumnWidth(column, previewWidths[column]);
     componentLayout->addWidget(table, 4);
+    auto* pager = new QWidget(componentPage);
+    auto* pageLayout = new QHBoxLayout(pager);
+    pageLayout->setContentsMargins(0, 0, 0, 0);
+    auto* range = new QLabel(pager);
+    auto* previous = new QPushButton(QStringLiteral("上一页"), pager);
+    auto* page = new PreviewPageSpinBox(pager);
+    auto* next = new QPushButton(QStringLiteral("下一页"), pager);
+    previous->setAutoDefault(false);
+    next->setAutoDefault(false);
+    page->setObjectName(QStringLiteral("sbomPreviewPage"));
+    page->setAccessibleName(QStringLiteral("组件预览页码"));
+    page->setKeyboardTracking(false);
+    pageLayout->addWidget(range, 1);
+    pageLayout->addWidget(previous);
+    pageLayout->addWidget(page);
+    pageLayout->addWidget(next);
+    componentLayout->addWidget(pager);
+    pager->hide();
+    connect(previous, &QPushButton::clicked, page, &QSpinBox::stepDown);
+    connect(next, &QPushButton::clicked, page, &QSpinBox::stepUp);
+    connect(page, &QSpinBox::valueChanged, m_model, &SbomPreviewModel::setPage);
+    connect(m_model, &QAbstractItemModel::modelReset, pager, [=, this] {
+        const QSignalBlocker blocker(page);
+        const int pages = m_model->pageCount();
+        const int current = m_model->page();
+        page->setRange(1, pages);
+        page->setValue(current);
+        page->setSuffix(QStringLiteral(" / %1 页").arg(pages));
+        previous->setEnabled(current > 1);
+        next->setEnabled(current < pages);
+        range->setText(QStringLiteral("第 %1–%2 行，共 %3 行").arg(m_model->firstRow() + 1)
+            .arg(m_model->firstRow() + m_model->rowCount()).arg(m_model->totalRows()));
+        table->scrollToTop();
+        pager->setVisible(pages > 1);
+    });
     tabs->addTab(componentPage, QStringLiteral("组件预览"));
     auto* qualityPage = new QWidget(tabs);
     auto* qualityLayout = new QVBoxLayout(qualityPage);

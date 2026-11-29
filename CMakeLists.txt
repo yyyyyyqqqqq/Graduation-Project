@@ -49,7 +49,8 @@ if(MSVC)
 else()
     target_compile_options(PresentationCore PRIVATE -Werror=switch-enum -Werror=switch)
 endif()
-add_library(PresentationWidgets STATIC src/RiskPresentationView.h src/RiskPresentationView.cpp)
+add_library(PresentationWidgets STATIC src/RiskPresentationView.h src/RiskPresentationView.cpp
+    src/RiskSummaryView.h src/RiskSummaryView.cpp)
 target_link_libraries(PresentationWidgets PUBLIC PresentationCore Qt6::Widgets)
 add_library(FindingReportCore STATIC src/FindingReport.h src/FindingReport.cpp)
 target_link_libraries(FindingReportCore PUBLIC PresentationCore)
@@ -290,7 +291,7 @@ if(BUILD_TESTING)
     add_qt_test(Phase14 Phase14Test demoCurrentState)
     foreach(test_case IN ITEMS semantics presentationConsistency multiCve noCve freshness htmlSafety privacy
             staticTime provenance candidateCapture eligibility retainedRisk ownership projectFailure
-            saveCancel saveSnapshot singleFlight workerLifetime fileSafety noSideEffects resolvedPath scale architecture)
+            saveCancel saveSnapshot reportFeedback singleFlight workerLifetime fileSafety noSideEffects resolvedPath scale architecture)
         add_qt_test(Phase13 Phase13Test ${test_case})
     endforeach()
     foreach(test_case IN ITEMS vocabulary exactThreshold forbiddenSemantics acquisition kevNotQueryable
@@ -298,7 +299,7 @@ if(BUILD_TESTING)
             selectionOwnership initialSynchronization projectSwitch createDelete successfulApply
             overviewSummary largeSummary summaryError overviewNavigation settingsInfo validationVocabulary
             uiLifetime markupSafety structuralContract vulnerabilityPresentation workspaceRoutes workspaceContext workspaceRisk workspaceLayout workspaceEmpty
-            componentStates componentLayout sidebarInput riskReadingPosition matchingPanes)
+            componentStates componentLayout sidebarInput riskReadingPosition matchingPanes riskSummaryDrivers)
         add_qt_test(Phase12 Phase12Test ${test_case})
     endforeach()
     foreach(test_case IN ITEMS sharedEvaluator synthetic explanation profileCodec contractFailures

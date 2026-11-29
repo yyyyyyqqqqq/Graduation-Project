@@ -83,5 +83,6 @@ private:
     DependencyPage* m_dependencies;
     VulnerabilityPage* m_vulnerabilities;
     VulnerabilityController* m_vulnerabilityController;
+    bool m_reportFeedbackCurrent = false; // Single active export still belongs to the displayed assessment.
     bool m_reportExporting = false; // Idle / Exporting (including save dialog); no queue.
 };

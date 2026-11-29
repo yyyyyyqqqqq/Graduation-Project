@@ -20,6 +20,7 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QSqlQuery>
 #include <QTableView>
 #include <QTabWidget>
@@ -496,6 +497,55 @@ void Phase03Test::largePreview()
     QVERIFY(displayed.endsWith(QStringLiteral("…")));
     QVERIFY(dialog.findChild<QTextBrowser*>()->toPlainText().size() < 2000);
     QCOMPARE(table->model()->data(table->model()->index(9999, 0)).toString(), QStringLiteral("demo-9999"));
+    auto* page = dialog.findChild<QSpinBox*>(QStringLiteral("sbomPreviewPage"));
+    QVERIFY(page && !page->isVisible());
+    components.append(QJsonObject{{"name", "last-page"}});
+    object["components"] = components;
+    const auto paged = context.temporary.filePath(QStringLiteral("paged.json"));
+    QVERIFY(writeFile(paged, encode(object)));
+    dialog.importFile(paged);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 10000);
+    QVERIFY(finished.last()[0].toBool());
+    QVERIFY(page->isVisible());
+    QCOMPARE(page->maximum(), 2);
+    QCOMPARE(table->model()->rowCount(), 10000);
+    dialog.resize(560, 400);
+    auto* choose = dialog.findChild<QPushButton*>("chooseSbomFile");
+    auto* apply = dialog.findChild<QPushButton*>("applySbom");
+    QSignalSpy chosen(choose, &QPushButton::clicked);
+    QSignalSpy applied(apply, &QPushButton::clicked);
+    page->setFocus();
+    const auto enterPage = [&](const QString& number, Qt::Key key) {
+        page->selectAll();
+        QTest::keyClicks(page, number);
+        QTest::keyClick(page, key);
+    };
+    enterPage("2", Qt::Key_Return);
+    QCOMPARE(page->value(), 2);
+    QCOMPARE(table->model()->headerData(0, Qt::Vertical).toInt(), 10001);
+    enterPage("1", Qt::Key_Enter);
+    QCOMPARE(page->value(), 1);
+    enterPage("9", Qt::Key_Return);
+    QCOMPARE(page->value(), 1);
+    QVERIFY(chosen.isEmpty());
+    QVERIFY(applied.isEmpty());
+    QVERIFY(!dialog.findChild<QFileDialog*>());
+    QTest::keyClick(page, Qt::Key_Up);
+    QCOMPARE(page->value(), 2);
+    QCOMPARE(table->model()->rowCount(), 1);
+    QCOMPARE(table->model()->index(0, 0).data().toString(), QStringLiteral("last-page"));
+    QCOMPARE(table->model()->headerData(0, Qt::Vertical).toInt(), 10001);
+    dialog.importFile(context.temporary.filePath(QStringLiteral("absent.json")));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 10000);
+    QVERIFY(!finished.last()[0].toBool());
+    QCOMPARE(page->value(), 2);
+    QCOMPARE(table->model()->index(0, 0).data().toString(), QStringLiteral("last-page"));
+    dialog.importFile(file);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 10000);
+    QVERIFY(finished.last()[0].toBool());
+    QCOMPARE(page->value(), 1);
+    QVERIFY(!page->isVisible());
+    QCOMPARE(table->model()->rowCount(), 10000);
     QVERIFY(dialog.close());
 }
 

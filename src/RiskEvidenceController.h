@@ -22,6 +22,7 @@ public:
     bool cancellable() const { return m_busy && !m_stopped; }
     QueryError cacheWarning() const { return m_cacheWarning; }
     QueryError error() const { return m_error; }
+    const std::optional<RiskEvidenceRequest>& request() const { return m_request; }
     bool hasRequest() const { return m_request.has_value(); }
     quint64 generation() const { return m_generation; }
     EvidenceOperationState state() const { return m_state; }
@@ -32,6 +33,7 @@ public:
     QString cacheRoot() const { return m_cacheRoot; }
 signals:
     void changed();
+    void publishedAssessmentChanged();
     void consentRequested(const QStringList& cves);
 private:
     struct Batch {

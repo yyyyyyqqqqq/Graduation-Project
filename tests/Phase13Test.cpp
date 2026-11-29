@@ -154,6 +154,7 @@ private slots:
     void initTestCase(){QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);qRegisterMetaType<ReportWriteResult>();}
     void semantics();void presentationConsistency();void multiCve();void noCve();void freshness();void htmlSafety();void privacy();
     void staticTime();void provenance();void candidateCapture();void eligibility();void retainedRisk();void ownership();void projectFailure();
+    void reportFeedback_data(); void reportFeedback();
     void saveCancel();void saveSnapshot();void singleFlight();void workerLifetime();void fileSafety();void noSideEffects();
     void resolvedPath();void scale();void architecture();
 };
@@ -350,7 +351,80 @@ void Phase13Test::saveSnapshot()
     const auto result=qvariant_cast<ReportWriteResult>(finished[0][0]);QCOMPARE(result.error,ReportError::None);
     const auto bytes=read(path);QVERIFY(bytes.contains("SYNTHETIC-REPORT-A"));QVERIFY(!bytes.contains("SYNTHETIC-REPORT-B"));
     QCOMPARE(f.view->currentCandidateIndex(),qsizetype(1));QCOMPARE(result.outputBytes,bytes.size());
+    QVERIFY(f.page->findChild<QLabel*>("reportExportStatus")->text().isEmpty());
 }
+void Phase13Test::reportFeedback_data()
+{
+    QTest::addColumn<QString>("change");
+    for (const auto* name : {"finding", "component", "project", "reload", "replacement", "expiry", "writeFailure"})
+        QTest::newRow(name) << QString::fromLatin1(name);
+}
+
+void Phase13Test::reportFeedback()
+{
+    QFETCH(QString, change);
+    Fixture f;
+    QVERIFY(f.open());
+    ready(f);
+    if (QTest::currentTestFailed()) return;
+    auto& risk = f.owner->riskEvidence();
+    auto* feedback = f.page->findChild<QLabel*>("reportExportStatus");
+    if (change == "expiry") {
+        const auto fetched = QDateTime::currentDateTimeUtc().addDays(-1).addSecs(3);
+        QJsonObject record{{"cve", A}, {"epss", "0.035"}, {"percentile", "0.94"},
+                           {"date", fetched.date().toString(Qt::ISODate)}};
+        QCOMPARE(EpssCache(risk.cacheRoot()).write({A, "1.0", fetched, record}), QueryError::None);
+        risk.load(EvidenceLoadMode::CacheOnly);
+        QTRY_VERIFY(!risk.busy());
+        QVERIFY(risk.assessment()->nextFreshnessExpiryUtc.has_value());
+    }
+    const auto path = f.dir.filePath("saved.html");
+    QSignalSpy finished(f.page.get(), &ProjectPage::reportExportFinished);
+    f.button()->click();
+    QVERIFY(f.dialog());
+    f.acceptSave(path);
+    QTRY_COMPARE(finished.count(), 1);
+    QCOMPARE(feedback->text(), FindingReport::userMessage(ReportError::None));
+    const auto bytes = read(path);
+    QVERIFY(bytes.contains("SYNTHETIC-REPORT-A"));
+    const int requests = f.net.requests;
+    f.view->showEvidenceWorkspace(true);
+    f.page->resize(680, 420);
+    f.view->showEvidenceWorkspace(false);
+    QCOMPARE(feedback->text(), FindingReport::userMessage(ReportError::None));
+    if (change == "finding") f.selectCandidate(1);
+    else if (change == "component") f.owner->select(-1);
+    else if (change == "project") selectProject(*f.page, f.b.id);
+    else if (change == "reload") f.owner->reload();
+    else if (change == "replacement") {
+        risk.load(EvidenceLoadMode::CacheOnly);
+        QTRY_VERIFY(!risk.busy());
+        QVERIFY(f.button()->isEnabled());
+    } else if (change == "expiry") {
+        const auto generated = risk.profile()->generatedAt;
+        QTRY_VERIFY_WITH_TIMEOUT(!risk.assessment()->nextFreshnessExpiryUtc.has_value(), 6000);
+        QCOMPARE(risk.profile()->generatedAt, generated);
+        QVERIFY(f.button()->isEnabled());
+    } else {
+        BlockPool blocked;
+        QDir folder(f.dir.path());
+        QVERIFY(folder.mkdir("destination"));
+        f.button()->click();
+        QVERIFY(f.dialog());
+        f.acceptSave(folder.filePath("destination/failed.html"));
+        QTRY_VERIFY(f.dialog() == nullptr);
+        QVERIFY(folder.rmdir("destination"));
+        blocked.unblock();
+        QTRY_COMPARE(finished.count(), 2);
+        QCOMPARE(feedback->text(), FindingReport::userMessage(ReportError::FileOpen));
+        QVERIFY(f.button()->isEnabled());
+        f.selectCandidate(1);
+    }
+    QVERIFY(feedback->text().isEmpty());
+    QCOMPARE(f.net.requests, requests);
+    QCOMPARE(read(path), bytes);
+}
+
 void Phase13Test::singleFlight()
 {
     Fixture f;QVERIFY(f.open());ready(f);if(QTest::currentTestFailed())return;
