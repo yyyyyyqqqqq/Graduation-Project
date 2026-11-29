@@ -1,6 +1,6 @@
 # 毕业设计项目总交接文档
 
-更新日期：2026-11-29（Asia/Shanghai）。108.md 确认 UI-03B 用户验收和独立审查通过，授权正式封版与 main 同步。受测身份见第 3.8 节，Git 归属见第 5 节。
+更新日期：2026-11-29（Asia/Shanghai）。UI-03B 产品已正式封版并同步至 GitHub main。用户验收和独立审查见第 18 节，受测身份及产品提交分别见第 3.8、5 节。
 
 本文是项目唯一的长期动态交接文档。每个阶段结束后，更新当前状态、代码结构、Git、测试、人工验收、技术决策和下一步，避免另建多套状态文件。
 
@@ -228,7 +228,7 @@ FIX-PERF 相对 STOP 候选仅改动 `tests/Phase11Test.cpp`。普通 load 从�
 
 # 5. Git / GitHub 当前状态
 
-UI-03B 封版前本地 main、origin/main、GitHub main 同为 `3d6f4a7213aab3033fe1e622a8c0789c882ea0f6`。108.md 授权提交第 3.8 节对应的 14 个候选文件及本文。独立同步证据存于项目外 `output/UI03/UI03B-FINAL/`。
+UI-03B 产品提交为 `3da2cc5d8271fcdfd3f4addb6d6ffe3f6c570ac1`，父提交为 `3d6f4a7213aab3033fe1e622a8c0789c882ea0f6`。108.md 授权的 14 个受测文件及本文已随产品提交普通快进推送。推送后直接查询 GitHub main，与本地 HEAD、origin/main 一致。100 项编译输入与产品树已按实际 Git 换行规则逐项核对。其后的交接提交仅更新本文；最终 main 身份与两次同步记录见项目外 `output/UI03/UI03B-FINAL/UI03B-FINAL-最终核验结果.json`。
 
 UI-03A 的产品封版提交为 `144e5929691a81acc1007d5673b1f84720300d0a`，父提交为 `d1c137386e45b4bebab5a7366a0188458d7982c7`。封版后的独立远端查询记录保存在项目外 `output/UI03/UI03A-FINAL/Git同步核验.json`。UI-03A 交接审查开始时，本地 main、origin/main 和 GitHub main 均指向该产品提交。后续交接文档提交可通过 `git log -1 -- PROJECT-HANDOFF.md` 定位。
 
@@ -243,6 +243,7 @@ UI-02B-4 封版前，main、origin/main、GitHub 实时 main 均为 d56f3616a315
 | UI-02B-3 封版 | `d56f3616a31587615db0808b2b5d357b99228a66` | 依赖关系工作区，5 个文件 |
 | UI-02B-4 封版 | `d1c137386e45b4bebab5a7366a0188458d7982c7` | 工作区导航与滚动，6 个文件 |
 | UI-03A 封版 | `144e5929691a81acc1007d5673b1f84720300d0a` | 漏洞匹配与风险证据双工作区，8 个候选文件及本文 |
+| UI-03B 封版 | `3da2cc5d8271fcdfd3f4addb6d6ffe3f6c570ac1` | 风险证据工作区、SBOM 预览分页及配套测试，共 14 个受测文件及本文 |
 
 11月14日本地封版完成后，远端查询因本机代理端口不可达而停止；11月16日早先重试仍失败。用户修正代理后，普通 `git fetch origin main` 确认远端011ebe6为本地祖先且本地仅领先上述3个已审核提交，随后 `git push origin main` 退出0；独立ls-remote确认远端精确接收351d30b，工作区clean。未force、merge、rebase、改tag、重打包或修改受测源码。原始失败记录及推送前报告快照保留，最新完成证据为项目外 `output/UI2B/UI02B-1-SYNC-SUCCESS-20261116-audit.json`、`UI02B-1-FINAL-GITHUB-封版与同步报告.md`。同步阻塞已解除，不能把旧STOP报告当成当前待办。
 
@@ -1682,7 +1683,7 @@ ChatGPT 已真实连接 Read-Only MCP。标准业务 Phase 可在开始前核验
 
 # 20. 当前待定事项
 
-- UI-03B 完成验收及独立审查。UI-03-FINAL 等待单独授权；须持续跟踪第 21 节的历史性能风险。
+- UI-03B 已正式封版。UI-03-FINAL 等待单独授权；须持续跟踪第 21 节的历史性能风险。
 - 软件认证固定对应唯一 Release Source Commit / tag；后续 UI 维护及文档提交不移动 tag，不重新打包已验收产物。UI-01 GUI确认及未逐项验证范围见第3.1节；Release 若继续使用原长构建路径仍可能触发第 7 节的问题。
 - Fresh-machine 保持 NOT VERIFIED / NON-BLOCKING。学校论文格式、答辩 PPT 和提交材料要求待用户另行提供，不转化为新产品 Phase。
 - Phase 12 Test 20 的 historical NOT VERIFIED / NON-BLOCKING 永久保留；40 实样和 54 合成用例的覆盖范围不扩大。
