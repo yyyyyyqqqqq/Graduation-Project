@@ -16,6 +16,8 @@
 #include "AppSettings.h"
 #include "DependencyPage.h"
 #include <QSettings>
+#include <QFormLayout>
+#include <QAbstractSpinBox>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QSplitter>
@@ -497,16 +499,66 @@ void Phase12Test::overviewNavigation()
 }
 void Phase12Test::settingsInfo()
 {
-    MainWindow window(new QWidget, nullptr, "settings");
-    window.resize(680,420); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
-    QCOMPARE(window.size(), QSize(680,420));
-    auto* settings = window.findChild<QWidget*>("settings"); QVERIFY(settings);
-    QString text; for (const auto* label : settings->findChildren<QLabel*>()) text += label->text();
-    for (const auto& expected : QStringList{QStringLiteral(APPLICATION_VERSION), "Database Schema Version：4", "Rules Version：v1", "Production EPSS Percentile Threshold：0.90"})
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto ini = dir.filePath("settings.ini");
+    QVERIFY(write(ini, "[ui]\nlastNavigationPage=settings\n"));
+    QString initialPage, error;
+    QVERIFY2(AppSettings::readLastNavigationPage(ini, initialPage, error), qPrintable(error));
+    MainWindow window(new QWidget, nullptr, initialPage, new QWidget);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QCOMPARE(window.currentPageId(), QStringLiteral("settings"));
+    QCOMPARE(window.currentRouteId(), initialPage);
+    auto* pages = window.findChild<QStackedWidget*>("pages"); QVERIFY(pages);
+    QCOMPARE(pages->count(), 4);
+    QCOMPARE(window.findChildren<QPushButton*>(QRegularExpression("^nav_")).size(), 8);
+    auto* nav = window.findChild<QPushButton*>("nav_settings"); QVERIFY(nav);
+    QCOMPARE(nav->text(), QStringLiteral("关于本工具"));
+    QVERIFY(nav->isChecked());
+    QVERIFY(window.selectRoute("overview"));
+    nav->click();
+    QCOMPARE(window.statusBar()->currentMessage(), QStringLiteral("当前页面：关于本工具"));
+    auto* settings = qobject_cast<QScrollArea*>(pages->currentWidget()); QVERIFY(settings);
+    QCOMPARE(settings->objectName(), initialPage);
+    auto* title = settings->findChild<QLabel*>("pageTitle"); QVERIFY(title);
+    QCOMPARE(title->text(), nav->text());
+    QString text;
+    for (const auto* label : settings->findChildren<QLabel*>()) {
+        QVERIFY(label->textInteractionFlags().testFlag(Qt::TextSelectableByMouse));
+        text += label->text();
+    }
+    for (const auto& expected : QStringList{"软件物料清单", "离线验证冻结研究样本", "应用与方法信息（只读）",
+                                            "页面偏好", "最后访问的顶层页面，并在下次启动时恢复"})
         QVERIFY2(text.contains(expected), qPrintable(expected));
-    QVERIFY(text.contains(QStringLiteral("页面偏好"))); QVERIFY(text.contains(QStringLiteral("应用信息（只读）")));
-    QVERIFY(settings->findChildren<QLineEdit*>().isEmpty()); QVERIFY(settings->findChildren<QComboBox*>().isEmpty());
+    auto* fields = settings->findChild<QFormLayout*>(); QVERIFY(fields);
+    QMap<QString, QString> actual;
+    for (int i = 0; i < fields->rowCount(); ++i) {
+        auto* key = qobject_cast<QLabel*>(fields->itemAt(i, QFormLayout::LabelRole)->widget());
+        auto* value = qobject_cast<QLabel*>(fields->itemAt(i, QFormLayout::FieldRole)->widget());
+        QVERIFY(key && value);
+        actual.insert(key->text(), value->text());
+    }
+    const QMap<QString, QString> expectedFields{{"软件版本", QStringLiteral(APPLICATION_VERSION)},
+        {"数据库 Schema 版本", "4"}, {"风险评估规则版本", "v1"}, {"生产 EPSS 百分位研究阈值", "0.90"}};
+    QCOMPARE(actual, expectedFields);
     QCOMPARE(AppDatabase::SchemaVersion, 4);
+    QVERIFY(settings->findChildren<QLineEdit*>().isEmpty());
+    QVERIFY(settings->findChildren<QComboBox*>().isEmpty());
+    QVERIFY(settings->findChildren<QAbstractSpinBox*>().isEmpty());
+    QVERIFY(settings->findChildren<QAbstractButton*>().isEmpty());
+    for (const auto size : {QSize(1000,640), QSize(680,420)}) {
+        window.resize(size);
+        QTRY_COMPARE(window.size(), size);
+        QVERIFY(settings->viewport()->width() >= 440);
+        QVERIFY(settings->viewport()->height() >= 360);
+        QCOMPARE(settings->horizontalScrollBar()->maximum(), 0);
+        for (auto* label : settings->findChildren<QLabel*>()) {
+            settings->ensureWidgetVisible(label, 0, 0);
+            const QRect bounds(label->mapTo(settings->viewport(), QPoint()), label->size());
+            QVERIFY2(settings->viewport()->rect().contains(bounds), qPrintable(label->text()));
+        }
+    }
 }
 void Phase12Test::validationVocabulary()
 {

@@ -82,8 +82,19 @@ void ValidationPage::showEvent(QShowEvent *event)
         }
         m_dataset = std::move(loaded.dataset);
         m_experiment = std::move(loaded.experiment);
-        m_summary->setPlainText(Validation::experimentSummary(*m_dataset, m_experiment));
         const auto sensitive = m_experiment.result["sensitiveSamples"].toArray();
+        const auto thresholds = m_experiment.result["sensitivityThresholds"].toArray();
+        const auto synthetic = m_experiment.result["syntheticConformance"].toObject();
+        const QString guide =
+            QStringLiteral("冻结样本实验：共%1个真实验证样本，阈值从%2提高至%3时，%4个样本的利用信号优先级发生变化。\n\n"
+                           "合成规则验证：共%5个用例，%6个失败。实验结果仅适用于当前冻结验证集及预设用例。\n\n")
+                .arg(m_experiment.result["sampleCount"].toInt())
+                .arg(thresholds.first().toDouble(), 0, 'f', 2)
+                .arg(thresholds.last().toDouble(), 0, 'f', 2)
+                .arg(sensitive.size())
+                .arg(synthetic["caseCount"].toInt())
+                .arg(synthetic["failed"].toInt());
+        m_summary->setPlainText(guide + Validation::experimentSummary(*m_dataset, m_experiment));
         for (const auto &s : m_dataset->samples)
             m_samples->addItem((sensitive.contains(s.id) ? QStringLiteral("★ ") : QString()) +
                                    s.profile.key.snapshotIdentity.ecosystem + " / " +

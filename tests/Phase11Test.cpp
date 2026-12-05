@@ -802,6 +802,14 @@ void Phase11Test::ui()
     auto *combo = window.findChild<QComboBox *>("validationSamples");
     QTRY_VERIFY_WITH_TIMEOUT(combo->isEnabled(), 30000);
     auto *summary = window.findChild<QTextBrowser *>("validationSummary");
+    const QString fullSummary = summary->toPlainText();
+    const QString guide =
+        QStringLiteral("冻结样本实验：共40个真实验证样本，阈值从0.85提高至0.95时，16个样本的利用信号优先级发生变化。\n\n"
+                       "合成规则验证：共54个用例，0个失败。实验结果仅适用于当前冻结验证集及预设用例。\n\n");
+    QVERIFY(fullSummary.startsWith(guide));
+    // Exact UTF-8 text of the frozen, pre-guide summary, including its final newline.
+    QCOMPARE(sha256(fullSummary.mid(guide.size()).toUtf8()),
+             QStringLiteral("d36bd7d8410fec72262eb25b9857b63a5b954e12ba98f2362b2690b9f6c0916c"));
     QVERIFY(summary->toPlainText().contains(datasetDisclaimer()));
     QVERIFY(summary->toPlainText().contains(QStringLiteral("正式实验可离线复现")));
     QVERIFY(summary->toPlainText().contains("Baseline 0.90"));
@@ -811,10 +819,20 @@ void Phase11Test::ui()
     QVERIFY(!summary->toPlainText().contains(QStringLiteral("92%被利用")));
     auto *threshold = window.findChild<QComboBox *>("validationThreshold");
     auto *detail = window.findChild<QTextBrowser *>("validationDetail");
+    const int sensitive = combo->findText(QStringLiteral("★ "), Qt::MatchStartsWith);
+    QVERIFY(sensitive >= 0);
+    combo->setCurrentIndex(sensitive);
     threshold->setCurrentIndex(0);
     QVERIFY(detail->toPlainText().contains("Percentile >= 0.85"));
+    const QString lowerDetail = detail->toPlainText();
+    QCOMPARE(summary->toPlainText(), fullSummary);
+    threshold->setCurrentIndex(1);
+    QVERIFY(detail->toPlainText().contains("Percentile >= 0.90"));
+    QCOMPARE(summary->toPlainText(), fullSummary);
     threshold->setCurrentIndex(2);
     QVERIFY(detail->toPlainText().contains("Percentile >= 0.95"));
+    QVERIFY(detail->toPlainText() != lowerDetail);
+    QCOMPARE(summary->toPlainText(), fullSummary);
     QVERIFY(window.selectPage("projects"));
     QVERIFY(window.selectPage("settings"));
     QVERIFY(window.selectPage("overview"));
@@ -827,7 +845,10 @@ void Phase11Test::uiRejected()
     page.show();
     auto *summary = page.findChild<QTextBrowser *>("validationSummary");
     QTRY_VERIFY(summary->toPlainText().contains("rejected"));
+    QCOMPARE(summary->toPlainText(),
+             QStringLiteral("数据集校验失败；未执行实验。\nDataset contract rejected: Invalid file size"));
     QVERIFY(!page.findChild<QComboBox *>("validationSamples")->isEnabled());
+    QVERIFY(!page.findChild<QComboBox *>("validationThreshold")->isEnabled());
 }
 void Phase11Test::uiLifetime()
 {

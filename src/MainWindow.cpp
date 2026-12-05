@@ -4,6 +4,7 @@
 
 #include <QButtonGroup>
 #include <QFont>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -20,6 +21,70 @@ QString pageForRoute(const QString& route)
     if (route == "components" || route == "dependencies" || route == "vulnerabilities" || route == "risk")
         return QStringLiteral("projects");
     return route;
+}
+
+QScrollArea* createAboutPage(const QString& heading)
+{
+    auto* page = new QScrollArea;
+    page->setWidgetResizable(true);
+    page->setFrameShape(QFrame::NoFrame);
+    auto* canvas = new QWidget;
+    canvas->setObjectName(QStringLiteral("aboutCanvas"));
+    auto* outer = new QVBoxLayout(canvas);
+    outer->setContentsMargins(24, 20, 24, 20);
+    auto* column = new QWidget;
+    column->setMaximumWidth(760);
+    outer->addWidget(column);
+    outer->addStretch();
+    auto* sections = new QVBoxLayout(column);
+    sections->setContentsMargins(0, 0, 0, 0);
+    sections->setSpacing(12);
+    const auto label = [](const QString& text) {
+        auto* item = new QLabel(text);
+        item->setTextFormat(Qt::PlainText);
+        item->setWordWrap(true);
+        item->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        return item;
+    };
+    auto* title = label(heading);
+    title->setObjectName(QStringLiteral("pageTitle"));
+    sections->addWidget(title);
+    const auto section = [&](const QString& caption) {
+        auto* card = new QFrame;
+        card->setObjectName(QStringLiteral("aboutCard"));
+        auto* body = new QVBoxLayout(card);
+        body->setContentsMargins(16, 12, 16, 12);
+        body->setSpacing(8);
+        auto* name = label(caption);
+        name->setObjectName(QStringLiteral("sectionTitle"));
+        body->addWidget(name);
+        sections->addWidget(card);
+        return body;
+    };
+    auto* intro = section(QStringLiteral("基于 SBOM 的软件供应链漏洞风险评估工具"));
+    intro->addWidget(label(QStringLiteral("从 SBOM（软件物料清单）导入组件，分析依赖关系，匹配漏洞并查看风险证据。"
+                                         "可导出单条发现的分析报告，也可离线验证冻结研究样本。")));
+    auto* info = section(QStringLiteral("应用与方法信息（只读）"));
+    auto* fields = new QFormLayout;
+    fields->setHorizontalSpacing(24);
+    fields->setVerticalSpacing(5);
+    info->addLayout(fields);
+    fields->addRow(label(QStringLiteral("软件版本")), label(QStringLiteral(APPLICATION_VERSION)));
+    fields->addRow(label(QStringLiteral("数据库 Schema 版本")), label(QString::number(AppDatabase::SchemaVersion)));
+    fields->addRow(label(QStringLiteral("风险评估规则版本")), label(QStringLiteral("v%1").arg(ProductionRulesVersion)));
+    fields->addRow(label(QStringLiteral("生产 EPSS 百分位研究阈值")),
+                   label(QString::number(ProductionEpssPercentileThreshold, 'f', 2)));
+    auto* usage = section(QStringLiteral("使用说明"));
+    usage->addWidget(label(QStringLiteral("页面偏好：应用自动保存最后访问的顶层页面，并在下次启动时恢复。")));
+    usage->addWidget(label(QStringLiteral("版本与方法信息仅供查阅，用于追溯分析结果。")));
+    canvas->setStyleSheet(QStringLiteral(
+        "QWidget#aboutCanvas { background: #f3f6fa; }"
+        "QFrame#aboutCard { background: white; border: 1px solid #dce4ed; border-radius: 7px; }"
+        "QLabel { color: #334b62; }"
+        "QLabel#pageTitle { color: #172e49; font-size: 26px; font-weight: 600; }"
+        "QLabel#sectionTitle { color: #203d59; font-weight: 600; }"));
+    page->setWidget(canvas);
+    return page;
 }
 }
 
@@ -119,15 +184,10 @@ MainWindow::MainWindow(QWidget* projectPage, QWidget* parent, const QString& ini
     addRoute(QStringLiteral("vulnerabilities"), QStringLiteral("漏洞匹配"));
     addRoute(QStringLiteral("risk"), QStringLiteral("风险证据"));
     navigationLayout->addSpacing(12);
-    addGroup(QStringLiteral("研究与配置"));
+    addGroup(QStringLiteral("研究与信息"));
     if (validationPage) addPage(validationPage, QStringLiteral("validation"), QStringLiteral("方法验证"));
-    addTextPage(QStringLiteral("settings"), QStringLiteral("设置"),
-            QStringLiteral("页面偏好\n\n应用自动保存最后访问的页面，并在下次启动时恢复。\n\n"
-                           "应用信息（只读）\n\nApplication Version：%1\nDatabase Schema Version：%2\n"
-                           "Rules Version：v%3\nProduction EPSS Percentile Threshold：%4\n\n"
-                           "上述方法信息为只读，不是可编辑设置。")
-                .arg(QStringLiteral(APPLICATION_VERSION)).arg(AppDatabase::SchemaVersion)
-                .arg(ProductionRulesVersion).arg(ProductionEpssPercentileThreshold, 0, 'f', 2));
+    const auto aboutTitle = QStringLiteral("关于本工具");
+    addPage(createAboutPage(aboutTitle), QStringLiteral("settings"), aboutTitle);
     navigationLayout->addStretch();
     layout->addWidget(sidebar);
     layout->addWidget(m_pages, 1);
