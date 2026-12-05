@@ -1,6 +1,6 @@
 # 毕业设计项目总交接文档
 
-更新日期：2026-11-30（Asia/Shanghai）。本次全文复核以 UI-03B 封版后的交接提交为起点。受测程序身份见第 3.8 节，Git 提交见第 5 节，自动与人工验收分别见第 17、18 节。
+更新日期：2026-12-05（Asia/Shanghai）。当前最终 UI 产品及受测构建见第 3.9、5 节，自动回归和用户验收分别见第 17、18 节。
 
 本文是项目唯一的长期动态交接文档。每个阶段结束后，更新当前状态、代码结构、Git、测试、人工验收、技术决策和下一步，避免另建多套状态文件。
 
@@ -16,9 +16,9 @@ UI-03B 的技术结论来自冻结候选指纹、实际程序和原始 JUnit / R
 
 ## 新对话快速了解项目
 
-这是《基于 C++ 的软件供应链漏洞风险评估系统的设计与实现》，面向开发者与维护者：从 SBOM 保存组件和声明式依赖，按用户操作匹配漏洞，再为已确认 Finding 展示利用信号优先级、证据支持与解释。技术栈为 C++20、Qt Widgets 6.11.2、Qt SQL/SQLite、Qt Network/Concurrent、CMake 3.30+、Ninja、MinGW 13.1。正式源码只有 `D:/codex/Graduation Project/project`，入口 `src/main.cpp`，程序 `SupplyChainRiskAssessment.exe`。
+这是《基于SBOM的软件供应链漏洞风险评估工具的设计与实现》，面向开发者与维护者：从 SBOM 保存组件和声明式依赖，按用户操作匹配漏洞，再为已确认 Finding 展示利用信号优先级、证据支持与解释。技术栈为 C++20、Qt Widgets 6.11.2、Qt SQL/SQLite、Qt Network/Concurrent、CMake 3.30+、Ninja、MinGW 13.1。正式源码只有 `D:/codex/Graduation Project/project`，入口 `src/main.cpp`，程序 `SupplyChainRiskAssessment.exe`。
 
-**UI-03B 风险证据工作区已正式封版并推送。** 复现验收时使用下方 Release 启动器；核对受测源码时使用第 5 节的产品提交。已知风险与复发处置见第 21 节。
+**UI-03-FINAL 已完成人工验收与本地产品封版。** 复现验收时使用下方 Release 启动器；核对受测源码时使用第 5 节的产品提交。已知风险与复发处置见第 21 节。
 
 实际能力与边界：
 
@@ -29,7 +29,7 @@ UI-03B 的技术结论来自冻结候选指纹、实际程序和原始 JUnit / R
 - 报告为当前项目/组件/已确认 Finding 且 generation、request key、profile/assessment 有效时的单 Finding 静态 HTML 快照异步导出；不绕过资格，不是 PDF 或报告历史系统。
 - 方法验证使用冻结的40条真实记录与54条 synthetic 样本及既有实验规则，结论只覆盖该样本/规则范围。离线数据、mock 网络回归、Codex 实际离线 GUI 和真实在线 Provider 行为必须分别表述。
 
-当前 GUI：四顶层页面仍为 overview/projects/validation/settings；八入口为 overview、projects、components、dependencies、vulnerabilities、risk、validation、settings。五个项目内路由由唯一 ProjectPage 协调，`projectWorkspaceStack` 在构造期创建 managementWorkspace/componentsWorkspace/dependenciesWorkspace/vulnerabilityWorkspace 四个持久 wrapper。漏洞与风险共享唯一 VulnerabilityPage。projectList 仅在管理页展示，仍是当前项目的唯一权威来源；共享只读项目栏是投影，“切换项目”返回管理页。唯一 VulnerabilityController 的 parent 为 ProjectPage，唯一 RiskEvidenceController 的 parent 为 VulnerabilityController；导航不重建控制器，不改变异步 generation/归属校验。
+当前 GUI 中，“研究与信息”分组包含“方法验证”和“关于本工具”。四顶层页面仍为 overview/projects/validation/settings；八入口为 overview、projects、components、dependencies、vulnerabilities、risk、validation、settings。五个项目内路由由唯一 ProjectPage 协调，`projectWorkspaceStack` 在构造期创建 managementWorkspace/componentsWorkspace/dependenciesWorkspace/vulnerabilityWorkspace 四个持久 wrapper。漏洞与风险共享唯一 VulnerabilityPage。projectList 仅在管理页展示，仍是当前项目的唯一权威来源；共享只读项目栏是投影，“切换项目”返回管理页。唯一 VulnerabilityController 的 parent 为 ProjectPage，唯一 RiskEvidenceController 的 parent 为 VulnerabilityController；导航不重建控制器，不改变异步 generation/归属校验。
 
 | 源码入口 | 职责 |
 | --- | --- |
@@ -47,7 +47,7 @@ UI-03B 的技术结论来自冻结候选指纹、实际程序和原始 JUnit / R
 **启动已验收的 Release**（本机路径）。脚本核对 EXE 的 SHA-256，并为每次启动创建独立的合成数据会话。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\codex\Graduation Project\output\UI03\UI03B-FIX-PERF\启动人工验收.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\codex\Graduation Project\output\UI03\UI03-FINAL-ABOUT\启动最终人工复验.ps1"
 ```
 
 **后续开发的构建与回归示例**（PowerShell）。另行授权开发时使用独立构建目录和冻结工具链，新机器须调整本机路径。
@@ -64,15 +64,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 # Release 用独立 ui-next-release 目录，配置为 -DCMAKE_BUILD_TYPE=Release，随后同样 build/ctest
 ```
 
-当前基线为 UI-03B-FIX-PERF 最终候选。双配置全量各 289/289，定向各 37/37，Phase11 专项各 40/40。封版沿用该候选的原始成绩。
+当前受测版本为 UI-03-FINAL-ABOUT 最终候选，封版沿用第 17 节列明的八份原始 JUnit。
 
-下一阶段为 UI-03-FINAL，等待用户单独授权。性能异常复发时执行第 21 节。
+产品维护已完成最终 UI 封版，后续工作转入论文、答辩及提交准备。性能异常复发时执行第 21 节。
 
-验收程序、证据目录及提交定位分别见第 3.8、4、5 节。
+验收程序、证据目录及提交定位分别见第 3.9、4、5 节。
 
 # 1. 项目基本信息
 
-- 题目：**基于 C++ 的软件供应链漏洞风险评估系统的设计与实现**。
+- 题目：**基于SBOM的软件供应链漏洞风险评估工具的设计与实现**。
 - 性质：本科毕业设计，面向软件项目开发者、维护者及答辩演示。
 - 定位：使用 C++ 实现能够运行、测试、演示并支撑论文的软件供应链风险评估桌面系统，控制在本科毕业设计合理范围内。
 - 实现语言为 C++ 不代表输入组件仅限 C++ 生态；当前身份与漏洞候选匹配支持 PyPI / npm（含 scoped npm）。
@@ -80,17 +80,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 
 # 2. 当前一句话状态
 
-**正式工程 Phase 00–14 及 UI 维护至 UI-03B 已封版。** UI-03B 最终候选用户针对性复测 3/3，独立审查通过，GitHub 同步已核验。App 1.0.0、schema 4、Rules v1 和 EPSS 百分位默认研究阈值 0.90 保持冻结。
+**正式工程 Phase 00–14 及 UI-03-FINAL 已封版。** 最终候选用户定向人工复验 6/6 通过，产品提交和验收来源见第 3.9、5、18 节。App 1.0.0、schema 4、Rules v1 和 EPSS 百分位默认研究阈值 0.90 保持冻结。
 
 # 3. 当前阶段
 
-108.md 授权的 UI-03B 产品提交与交接提交已分别推送。第 3.1–3.8 节按时间保留各次 UI 维护的实现范围、验收来源和限制。
+108.md 授权的 UI-03B 产品提交与交接提交已分别推送。112.md 授权最终 UI 产品与交接文档分开提交，并普通推送 main。第 3.1–3.9 节按时间保留各次 UI 维护的实现范围、验收来源和限制。
 
 A-01 是已完成的封版后独立 Tooltip 显示修复，不是新工程 Phase。76.md的提交与推送、2026-10-13侧栏维护及83.md的UI-01封版均已完成；2026-11-07 docs提交为011ebe6e1b62351d6b6592ae30fccaea5c9956ef。84.md—86.md完成UI-02A及本地封版 b8e06589796a3e3661fd81b93886fe81177dea2e；87.md完成UI-02B-ARCH，88.md完成UI-02B-1开发验证，89.md授权的封版已于11月14日完成，普通推送已于11月16日核验成功。90.md—94.md 完成 UI-02B-2 的开发、诊断、恢复验证和封版。
 
 Final Integrated Acceptance & Thesis Delivery Hardening 已完成。Period A 完成版本、独立 DeploymentProbe、部署/哈希工具、synthetic demo 和静态材料；Period B 从唯一候选创建 clean source，完成双配置认证、部署检查、验收与交付装配。69.md 封版仅只读复核已验收产物，普通推送精确 Release Source Commit，创建并推送 annotated tag；未重新生成已验收产物。
 
-**FORMAL SOFTWARE ENGINEERING PHASES 00–14 COMPLETE / FORMAL SOFTWARE DEVELOPMENT COMPLETE / SOFTWARE DEVELOPMENT MAINLINE CLOSED。** 工程交付后的方向为 **THESIS WRITING / DEFENSE PREPARATION / SUBMISSION**；UI 维护已完成 UI-03B，下一阶段 UI-03-FINAL 的授权状态见第 22 节；**NO PHASE 15 PRODUCT DEVELOPMENT IS AUTHORIZED**。
+**FORMAL SOFTWARE ENGINEERING PHASES 00–14 COMPLETE / FORMAL SOFTWARE DEVELOPMENT COMPLETE / SOFTWARE DEVELOPMENT MAINLINE CLOSED。** 工程交付后的方向为 **THESIS WRITING / DEFENSE PREPARATION / SUBMISSION**；UI 维护已完成 UI-03-FINAL，后续方向见第 22 节；**NO PHASE 15 PRODUCT DEVELOPMENT IS AUTHORIZED**。
 
 Phase 14 工程交付的封版直接证据为 ignored `build-final-delivery/phase14/final-seal/` 内的 `Phase14-Final-Seal-Receipt.md` / `.json`、`Phase14-Final-Acceptance-Closure.json` 及最终 `Phase14-Final-Seal-Report.md`。旧工程报告、review packet 与包内清单保留生成时的候选 / pending 状态，不覆盖历史；最终完成态由包外回执绑定精确 ZIP。未创建 v1.0.0 tag、GitHub Release 或上传交付 ZIP。历史 GUI provenance 见第 18 节。
 
@@ -218,13 +218,21 @@ FIX-PERF 相对 STOP 候选仅改动 `tests/Phase11Test.cpp`。普通 load 从�
 
 最终 100 项编译输入 SHA-256 为 `8dd737e5a212b1c18245f9e3fed66e21710f33825b87f99f5174df35cb864198`。受测程序来自基线 `3d6f4a7213aab3033fe1e622a8c0789c882ea0f6` 的 dirty 工作树。Debug 主程序 SHA-256 为 `3441134e7d29dfdaf9d31230d06b2a56052664caeda884c0ac891024291488fd`；用户验收 Release 为 `347fc145e58377a02c92a3dc91eff7848fddd46d4851aeb3928edf8e30219f0f`。源码以该编译输入映射到正式产品提交，验收 EXE 沿用原嵌入构建身份。
 
+## 3.9 UI-03-FINAL 最终 UI 封版（2026-12-05）
+
+A 阶段完成全局设计审查。B 阶段在方法验证页原完整摘要前增加导读，直接从冻结实验读取 40 个真实样本、16 个阈值敏感样本、54 个合成用例和 0 个失败；Phase11 测试保护导读、原摘要及加载拒绝态。ABOUT 将只读“设置”页改为“关于本工具”，展示工具能力、四项版本与方法信息以及顶层页面恢复说明。Phase12 测试覆盖了旧 INI、只读字段、导航与小窗口阅读。仍有四个顶层页面、八个导航入口，旧值 `ui/lastNavigationPage=settings` 继续恢复关于页。
+
+受测时嵌入的 `sourceGitCommit` 为 `54beed0e6466b58d691c36d938347bca407ecb50`，`sourceWorkingTreeDirty=true`，工作树累计修改四个文件。100 项原始编译输入 SHA-256 为 `ce2cd9d3c36fc16f1a86ad8ef7547355c401557f09c75497fdb3a78f699f1d42`，受测 Release EXE SHA-256 为 `c1644b900a7d21a56ab4629aec1dfc8bceac865effeb089f367cbbf28ec8ecb8`。正式产品树逐项对应按 Git 属性规范化后的 100 个 blob；第 17、18 节成绩来自该受测工作树。封版阶段复核原件并沿用验收结果。
+
 # 4. 正式项目目录
 
 唯一正式根目录：`D:\codex\Graduation Project\project`。
 
 源码仍在上述目录。`D:\build-gp-debug` 是独立构建输出目录，用于缓存、中间文件和可执行文件，不是第二份源码或新开发工程；无需复制或移动源码。2026-10-13 只读核对 Qt Creator Debug 设置及 CMakeCache 已使用该短目录，source 仍指向正式根目录。该次核查的Release设置为 `build\Desktop_Qt_6_11_2_MinGW_64_bit_Release`，不能代表当前IDE配置；`D:\build-gp-release` 仅为建议值，尚未核实采用，不应写成已配置或验收。
 
-当前构建为 `D:/codex/u3pf1129/debug` 和 `D:/codex/u3pf1129/release`；受测证据、独立审查材料和封版回执分别位于项目外 `output/UI03/UI03B-FIX-PERF/`、`UI03B-PRE-FINAL/`、`UI03B-FINAL/`。历史 UI-03A 验收构建位于 `D:/codex/ui03a-1120/debug` 和 `D:/codex/ui03a-1120/release`。封版证据位于 `D:/codex/Graduation Project/output/UI03/UI03A-FINAL/`。UI-02B-4、UI-02B-3、UI-02B-2 的历史构建依次位于 `D:/codex/u2b4f-20261120`、`D:/codex/u2b3-20261119`、`D:/codex/u2b2r2-20261117`。
+最终 UI 构建位于 D:/codex/u3about/debug 和 D:/codex/u3about/release。项目外 output/UI03/ 下的 UI03-FINAL-B、UI03-FINAL-ABOUT 分别保存两轮原始证据，UI03-FINAL-C 保存本轮 Git 核验及同步报告。
+
+历史 UI-03B 构建为 `D:/codex/u3pf1129/debug` 和 `D:/codex/u3pf1129/release`；受测证据、独立审查材料和封版回执分别位于项目外 `output/UI03/UI03B-FIX-PERF/`、`UI03B-PRE-FINAL/`、`UI03B-FINAL/`。历史 UI-03A 验收构建位于 `D:/codex/ui03a-1120/debug` 和 `D:/codex/ui03a-1120/release`。封版证据位于 `D:/codex/Graduation Project/output/UI03/UI03A-FINAL/`。UI-02B-4、UI-02B-3、UI-02B-2 的历史构建依次位于 `D:/codex/u2b4f-20261120`、`D:/codex/u2b3-20261119`、`D:/codex/u2b2r2-20261117`。
 
 后续源码、CMake、测试、项目文档和 Git 均围绕此目录组织。正式开发目录仍唯一；65.md 认证允许精确候选的独立 clean source 和浅层构建目录，不将它们作为第二开发工程。父目录的 01.md—34.md 为既有准备、设计、开发、封版及辅助 MCP 依据，35.md—42.md 为 Phase 09 依据，43.md—46.md 为 Phase 10 依据；47.md 是 Phase 11 已冻结设计下的正式开发授权；48.md 为审查材料准备，49.md 为首次 Code Review 修复授权，50.md 为自动与 GUI 验证，51.md 为 Phase 11 最终封版授权，52.md 为 Phase 12 冻结设计、正式开发及自动验收授权，53.md 为只读审查材料准备，54.md 为首次审查五项修复，55.md 为历史 UI 测试导航兼容修复及重新自动验证，56.md 为验收执行，57.md 为 Test 16/19 最小修复，58.md 为 Phase 12 最终验收收口与 Final Seal 授权；59.md—64.md 为 Phase 13 冻结实现、源码审查、验收与 Phase 13 正式封版依据；65.md—69.md 为 Phase 14 交付与最终封版依据，70.md—76.md 为封版后审查、A-01 修复、验证及独立补丁收口依据。77.md—83.md记录UI-00/UI-01审查开发与封版，84.md—86.md记录UI-02A，87.md为UI-02B-ARCH，88.md为UI-02B-1开发，89.md为其封版、历史注释收口与GitHub同步。90.md—94.md 依次记录组件工作区开发、性能专项、恢复验证、真实 GUI 异常诊断及该阶段封版授权。95.md、96.md 分别授权依赖工作区开发验收及封版同步。97.md、98.md 分别授权整体导航开发验收及封版同步。99.md、100.md 记录 UI-03 联合设计，101.md 授权 UI-03A 实施，102.md 确认验收并授权封版同步。103.md—108.md 依次记录 UI-03B 开发、修复、性能评审与实施、最终核验及正式封版授权。父目录任务文件不是 Git 正式源码，克隆仓库后不保证存在。
 
@@ -232,7 +240,9 @@ FIX-PERF 相对 STOP 候选仅改动 `tests/Phase11Test.cpp`。普通 load 从�
 
 # 5. Git / GitHub 当前状态
 
-以下三个节点定位 UI-03B 的受测源码、产品封版和文档交接。
+最终 UI 产品提交为 `7c7aa60305cdefdd52a91d75937fd208da22eaae`，直接继承第 3.9 节的受测父基线，仅包含 B 和 ABOUT 的四个产品与测试文件。交接提交仅修改本文。实际远端 main 及同步时间以项目外 UI03-FINAL-C 推送后的核验记录为准。
+
+以下三个节点定位历史 UI-03B 的受测源码、产品封版和文档交接。
 
 | 节点 | Git 提交 | 对应证据 |
 | --- | --- | --- |
@@ -839,7 +849,7 @@ Phase 07 的 public / large / empty / invalid SBOM、cache fixture、launch 脚�
 
 **复现 UI-03A 验收。** 本机样本为 `D:/codex/Graduation Project/output/UI03/UI03A/fixtures/phase08-demo-sbom.json`，共 5 条组件。该历史阶段的启动脚本使用其配套合成数据库与缓存。选择项目 `Phase08 synthetic demo`，对 `synthetic-phase08` 版本 `1.2.3` 使用「仅本地缓存」得到 8 条候选；版本 `2.0.1` 对应一万条候选。末条标识为 `UI03A-LARGE-09999`。详细步骤在同一阶段目录的 `UI03A-人工验收清单.md`。
 
-当前应用版本为 **1.0.0**，唯一来源是 CMake project VERSION，经 APPLICATION_VERSION 传入 QApplication::setApplicationVersion、设置页和回放构建信息，日志复用 applicationVersion()。schema_version 保持 **4**，现有六张表（app_meta 元数据表 + 五张业务表）及迁移未改动。
+当前应用版本为 **1.0.0**，唯一来源是 CMake project VERSION，经 APPLICATION_VERSION 传入 QApplication::setApplicationVersion、关于本工具页和回放构建信息，日志复用 applicationVersion()。schema_version 保持 **4**，现有六张表（app_meta 元数据表 + 五张业务表）及迁移未改动。
 
 | CMake target | 当前职责与依赖边界 |
 | --- | --- |
@@ -1179,7 +1189,9 @@ RiskPriorityEvaluator 是纯 Core/value evaluator：读取不可变 RiskEvidence
 
 # 17. 当前自动测试状态
 
-**当前自动化基线为 UI-03B-FIX-PERF。** Debug / Release 各自定向 37/37、Phase11 专项 40/40、全量 289/289。对照 UI-03A 双配置全量 JUnit，原 287 个注册名全部保留，新增 `Phase12.riskSummaryDrivers` 和 `Phase13.reportFeedback`。六次运行失败、跳过、禁用均为 0，定向、专项与全量的覆盖范围有重叠。
+**最终 UI 自动化基线为 UI-03-FINAL-ABOUT。** Debug、Release 分别通过关于页定向 13/13、B 定向 37/37、Phase11 专项 40/40、完整 CTest 289/289。八轮均为零失败、零跳过、零禁用，轮次存在重叠。六份冻结输入哈希一致；两配置 Replay 的 25 个科学字段及嵌套结果与 B 和 Phase14 参考一致。十万组件 Apply 在全量 Debug / Release 中的派发均为 0 ms，最大事件间隔 34 / 39 ms，持久化视图加载 438 / 418 ms，独立响应探针和尾段校准通过。原始 XML、Replay、性能记录见 UI03-FINAL-ABOUT 下的 tests、replay、performance 目录。
+
+**历史 UI-03B-FIX-PERF。** Debug / Release 各自定向 37/37、Phase11 专项 40/40、全量 289/289。对照 UI-03A 双配置全量 JUnit，原 287 个注册名全部保留，新增 `Phase12.riskSummaryDrivers` 和 `Phase13.reportFeedback`。六次运行失败、跳过、禁用均为 0，定向、专项与全量的覆盖范围有重叠。
 
 全量 Phase11.failedCandidateMetadata 分别为 53.0551 / 47.2648 秒，距离原 180 秒门槛为 126.9449 / 132.7352 秒。十万组件 Apply 派发 0 / 0 ms，最大 GUI 间隔 40 / 35 ms，表格读取 442 / 353 ms，含末端待送达年龄的独立探针为 411.264 / 457.827 ms；保留既有断言与测量方法。两配置 ValidationReplay 与 Phase14 科学基准一致，40 个真实样本、54 个合成一致性用例及六份冻结输入大小、SHA-256 通过核对。原始 JUnit 见项目外 `output/UI03/UI03B-FIX-PERF/tests/`，两份 Replay 结果位于其上一级目录。
 
@@ -1396,6 +1408,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Release tests failed' }
 构建目录不存在时，先使用冻结 cmake.exe 执行配置：`-S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_MAKE_PROGRAM=D:/program/Qt/Tools/Ninja/ninja.exe -DCMAKE_CXX_COMPILER=D:/program/Qt/Tools/mingw1310_64/bin/g++.exe -DCMAKE_PREFIX_PATH=D:/program/Qt/6.11.2/mingw_64 -DBUILD_TESTING=ON`；Release 对应改为 `build-release` / `Release`，检查成功后再构建。已有缓存的生成器或工具链不符时先核对原因，不直接覆盖。GUI 用例需要可用的 Windows 桌面会话，不能把无显示环境中的结果等同于人工验收。
 
 # 18. 当前人工验收状态
+
+用户已完成 B 阶段人工验收（111.md）。ABOUT 阶段的原始人工复验清单生成时六项均为“待复验”；随后用户于 2026-12-05 在 112.md 明确确认“ABOUT-01 至 ABOUT-06 全部通过”（6/6）。Codex 在受测 Release 上完成八入口、默认／最小／最大化、偏好恢复及合成业务路径验证，留存 17 张截图。ChatGPT 已独立审查 ABOUT 材料。用户结论、桌面取证和第 17 节自动回归分别归档，原清单按生成时状态保留。
 
 | UI-03B 验收对象 | 执行或确认方 | 结果及范围 |
 | --- | --- | --- |
@@ -1703,13 +1717,15 @@ ChatGPT 已真实连接 Read-Only MCP。标准业务 Phase 可在开始前核验
 
 # 20. 当前待定事项
 
-- UI-03B 已正式封版。UI-03-FINAL 等待单独授权；须持续跟踪第 21 节的历史性能风险。
+- UI-03-FINAL 已按 112.md 完成最终 UI 产品封版；须持续跟踪第 21 节的历史性能风险。
 - 软件认证固定对应唯一 Release Source Commit / tag；后续 UI 维护及文档提交不移动 tag，不重新打包已验收产物。UI-01 GUI确认及未逐项验证范围见第3.1节；Release 若继续使用原长构建路径仍可能触发第 7 节的问题。
 - Fresh-machine 保持 NOT VERIFIED / NON-BLOCKING。学校论文格式、答辩 PPT 和提交材料要求待用户另行提供，不转化为新产品 Phase。
 - Phase 12 Test 20 的 historical NOT VERIFIED / NON-BLOCKING 永久保留；40 实样和 54 合成用例的覆盖范围不扩大。
 - Phase 14 为最后正式工程 Phase，不启动 Phase 15。
 
 # 21. 当前已知问题 / 风险
+
+**B 阶段首次 Release Phase11 中断处置。** 原运行在 provenanceContract 期间中断，根因未确定（EXECUTION INTERRUPTED — ROOT CAUSE UNDETERMINED）。同一 B 候选随后完整复跑 Phase11，40/40 通过。最终 ABOUT 候选双配置 Phase11 各 40/40、全量各 289/289，加上用户最终 6/6 人工复验，构成本次封版依据。原中断记录保留于 UI03-FINAL-B/diagnostics/interrupted-release-phase11/。下文历史 failedCandidateMetadata 超时继续作为独立事项跟踪。
 
 - **A · Phase05.largeApply 间歇超阈值：ROOT CAUSE UNRESOLVED。** 原始失败和 STOP 记录保留。用户在 UI-02B-2 封版时接受了该历史风险。
 - **B · awake 末端漏报：ADDITIONAL REGRESSION PROTECTION IMPLEMENTED。** 保留原测量、规模及阈值；独立响应观测覆盖尚未结算的末端投递，以单独的人为阻塞测试校准。
@@ -1753,9 +1769,9 @@ ChatGPT 已真实连接 Read-Only MCP。标准业务 Phase 可在开始前核验
 
 # 22. 下一步
 
-下一阶段为 **UI-03-FINAL：整体视觉收口、综合回归与最终 UI 封版**，等待用户另行授权。性能异常复发时立即执行第 21 节。
+**最终 UI 维护已完成，下一步为论文写作、答辩与提交准备。** 性能异常复发时立即执行第 21 节。
 
-**NO PHASE 15 PRODUCT DEVELOPMENT IS AUTHORIZED。** UI-03B 封版工作已结束。后续产品开发、重新打包、tag 或 GitHub Release 操作须有单独授权。App 1.0.0 表示本科冻结范围的稳定交付，不表示 industrial-complete SCA；第 21 节的全部已知限制继续成立。
+**NO PHASE 15 PRODUCT DEVELOPMENT IS AUTHORIZED。** UI-03-FINAL 封版工作已结束。后续产品开发、重新打包、tag 或 GitHub Release 操作须有单独授权。App 1.0.0 表示本科冻结范围的稳定交付，不表示 industrial-complete SCA；第 21 节的全部已知限制继续成立。
 
 Read-Only MCP 仍是独立辅助工具，不阻塞产品认证或改变业务架构。
 
@@ -1770,5 +1786,5 @@ Read-Only MCP 仍是独立辅助工具，不阻塞产品认证或改变业务架
 7. 完成阶段后按 19.6 就地更新本文，不另造动态管理文档，不追加重复状态或全过程日志。
 8. 长期工程规则持续生效；各阶段以 `phase-XX-complete^{commit}` 固定定位，Phase 00–14 tags 不得移动。Phase 14 release/tag及各次历史收口见第5节；89.md封版/同步及其后的97db700文档提交均已完成，不构成后续自动commit/push授权。94.md、96.md、98.md、102.md 分别授权 UI-02B-2、UI-02B-3、UI-02B-4 和 UI-03A 的封版同步；108.md 授权 UI-03B 正式封版与同步。main可在另行授权后前进，completion tag不随补丁或docs移动，文档维护不等于再次封版。接手时重读真实Git/remote并保留证据；辅助MCP独立于产品。
 9. 任何 git add / commit / push 前均须按 19.7 审查候选／staged 文件及 privacy / sensitive information，push 同时检查待推送 commits；不得将真实 runtime database、SBOM、日志、用户数据、私有配置、API Key、token 或 credential 加入 Git。`12.md` / `13.md` 的隐私规则及 `.gitignore` 维护已独立提交并推送，其规则继续适用于本次及后续封版。
-10. 当前四层路线已完成至最后正式工程Phase 14；旧Phase 07—17安排仅属Historical / Superseded Plan。Phase 12历史Test 20、Phase 13/14及A-01验收来源保持。UI-01、UI-02A、UI-02B-ARCH、UI-02B-1已完成；UI-02B-2 已经用户接受已知风险并封版，见第3.4节；UI-02B-3 已通过用户全项验收，见第3.5节；UI-02B-4 及 UI-02B 整体已完成，见第3.6节；UI-03A 已通过 11/11 用户验收并封版，见第3.7节；UI-03B 及其 FIX/PERF 收口见第 3.8 节，UI-03-FINAL 等待另行授权。再次出现第21节所列性能现象须立即按第21节定位，不等待重复诊断授权、不以重跑通过结案。后续阶段仍须新授权，不自动启动Phase 15；C-01B、Fresh-machine、CacheIo及未解性能根因等限制保留。
+10. 当前四层路线已完成至最后正式工程Phase 14；旧Phase 07—17安排仅属Historical / Superseded Plan。Phase 12历史Test 20、Phase 13/14及A-01验收来源保持。UI-01、UI-02A、UI-02B-ARCH、UI-02B-1已完成；UI-02B-2 已经用户接受已知风险并封版，见第3.4节；UI-02B-3 已通过用户全项验收，见第3.5节；UI-02B-4 及 UI-02B 整体已完成，见第3.6节；UI-03A 已通过 11/11 用户验收并封版，见第3.7节；UI-03B 及其 FIX/PERF 收口见第 3.8 节，UI-03-FINAL 已按 112.md 完成产品封版，见第 3.9 节。再次出现第21节所列性能现象须立即按第21节定位，不等待重复诊断授权、不以重跑通过结案。后续阶段仍须新授权，不自动启动Phase 15；C-01B、Fresh-machine、CacheIo及未解性能根因等限制保留。
 11. 遵循“大方向冻结 + 单 Phase 逐步冻结”；未来详细 Phase 设计须在该阶段开始前、根据已完成成果逐步冻结，不提前创建未来表、领域模型、Repository、Service / Provider 框架、UI 或评分公式。Candidate 不等于 Affected Finding，Applicability gate、Priority / Decision Evidence Support 分离和 Quality 证据原则持续生效；Phase 10 Rules v1 已冻结，不能扩大为完整风险模型或预测置信度。
